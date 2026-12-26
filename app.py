@@ -277,17 +277,17 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
         )
     )
 
-    # 鍵結原子 X1..Xm
+    # 鍵結原子（不顯示 X1..Xm 文字標籤）
     if m > 0:
         fig.add_trace(
             go.Scatter3d(
                 x=bond_xyz[:, 0],
                 y=bond_xyz[:, 1],
                 z=bond_xyz[:, 2],
-                mode="markers+text",
+                mode="markers",
                 name="鍵結",
-                text=bond_labels,
-                textposition="top center",
+                hovertext=bond_labels,
+                hoverinfo="text+name",
                 marker=dict(size=atom_size, color="royalblue"),
             )
         )
