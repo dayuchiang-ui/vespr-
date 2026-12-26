@@ -310,20 +310,35 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
             showlegend=False,
         )
 
-    # 課本式角度弧線
-    # 課本式角度弧線（淡虛線）
-    for arc in angle_arcs:
-        fig.add_trace(
-            go.Scatter3d(
-                x=arc[:, 0],
-                y=arc[:, 1],
-                z=arc[:, 2],
-                mode="lines",
-                line=dict(color="#9CA3AF", width=2, dash="dash"),
-                hoverinfo="skip",
-                showlegend=False,
-            )
-        )
+    # 計算鍵結兩兩夾角、課本式弧線與 3D 標籤位置
+    angle_arcs = []
+    angle_xyz, angle_text = [], []
+    arc_radius = SCALE * 0.34
+    label_radius = SCALE * 0.56
+    for i, j in combinations(range(m), 2):
+        vi, vj = u[i], u[j]
+        deg = np.degrees(np.arccos(np.clip(np.dot(vi, vj), -1.0, 1.0)))
+
+        # 對角線大角（> 135°）在正視角容易穿過中心 A 造成重疊，先不畫弧線
+        arc = _angle_arc_points(vi, vj, arc_radius, steps=18) if deg <= 135.0 else None
+        if arc is not None:
+            angle_arcs.append(arc)
+            mid = arc[len(arc) // 2]
+            pos = mid / np.linalg.norm(mid) * label_radius
+        else:
+            bis = bond_u[i] + bond_u[j]
+            norm = np.linalg.norm(bis)
+            # 反向鍵結角平分線接近 0 時，改放到垂直方向避免疊在 A 上
+            pos = (bis / norm) * label_radius if norm > 0.25 else _perp_unit(vi) * label_radius
+
+        # 避免標籤與孤對電子方向重疊
+        if len(lp_u) > 0:
+            lp_dots = lp_u @ (pos / max(np.linalg.norm(pos), 1e-9))
+            if np.max(lp_dots) > 0.82:
+                pos = pos * 1.18
+
+        angle_xyz.append(pos)
+        angle_text.append(f"{deg:.1f}°")
 
     # 孤對電子：半透明對稱橢球外殼
     lp_shell_colors = ["#FFD54F", "#FFE082", "#FFCA28", "#FFF176"]
