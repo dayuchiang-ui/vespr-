@@ -311,6 +311,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
         )
 
     # 課本式角度弧線
+    # 課本式角度弧線（淡虛線）
     for arc in angle_arcs:
         fig.add_trace(
             go.Scatter3d(
@@ -318,7 +319,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
                 y=arc[:, 1],
                 z=arc[:, 2],
                 mode="lines",
-                line=dict(color="#374151", width=2.5),
+                line=dict(color="#9CA3AF", width=2, dash="dash"),
                 hoverinfo="skip",
                 showlegend=False,
             )
