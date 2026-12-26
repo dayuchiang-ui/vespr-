@@ -223,8 +223,8 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
             pos = (bis / norm) * angle_radius
     else:
             pos = _perp_unit(vi) * angle_radius
-        angle_xyz.append(pos)
-        angle_text.append(f"{deg:.1f}°")
+    angle_xyz.append(pos)
+    angle_text.append(f"{deg:.1f}°")
 
     fig = go.Figure()
 
