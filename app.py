@@ -23,7 +23,7 @@ KNOWN_MOLECULES = sorted(
 )
 MOLECULE_MAP = {item["name"]: item for item in KNOWN_MOLECULES}
 PRESET_NAMES = [item["name"] for item in KNOWN_MOLECULES]
-SELECT_OPTIONS = ["自訂參數"] + PRESET_NAMES
+SELECT_OPTIONS = ["請選擇"] + PRESET_NAMES
 
 # 初始化 session_state
 if "m" not in st.session_state:
@@ -33,7 +33,7 @@ if "n" not in st.session_state:
 if "w" not in st.session_state:
     st.session_state.w = 2.0
 if "mol_dropdown" not in st.session_state:
-    st.session_state.mol_dropdown = "自訂參數"
+    st.session_state.mol_dropdown = "請選擇"
 if "pending_preset" not in st.session_state:
     st.session_state.pending_preset = None
 
@@ -55,7 +55,7 @@ def on_dropdown_change():
 
 
 def mark_custom_slider():
-    st.session_state.mol_dropdown = "自訂參數"
+    st.session_state.mol_dropdown = "請選擇"
 
 
 # 側邊欄控制參數
@@ -218,11 +218,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
     # 計算鍵結兩兩夾角與 3D 標籤位置（角平分線內側）
     angle_xyz, angle_text = [], []
     angle_radius = SCALE * 0.42
-    for i, j in combinations(range(m), 2):
-        vi, vj = u[i], u[j]
-        deg = np.degrees(np.arccos(np.clip(np.dot(vi, vj), -1.0, 1.0)))
-        bis = bond_u[i] + bond_u[j]
-        norm = np.linalg.norm(bis)
+    norm = np.linalg.norm(bis)
         if norm > 1e-9:
             pos = (bis / norm) * angle_radius
         else:
@@ -366,7 +362,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
 
 st.title("3D 分子模型模擬器")
 
-main_col, preset_col = st.columns([3.65, 1.05], gap="large")
+main_col, preset_col = st.columns([3.2, 1.5], gap="medium")
 
 with main_col:
     if m + n > 6:
@@ -402,7 +398,22 @@ with preset_col:
         active = MOLECULE_MAP[selected_option]
         st.divider()
         st.markdown(f"**{active['formula']} {active['zh']}**（{active['shape']}）")
-        info_cols = st.columns(3)
-        info_cols[0].metric("m", active["m"])
-        info_cols[1].metric("n", active["n"])
-        info_cols[2].metric("w", f"{active['w']:.3f}")
+        st.markdown(
+            f"""
+            <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+                <div style="padding:8px 10px; border-radius:8px; background:rgba(128,128,128,0.12);">
+                    <span style="opacity:0.75; font-size:0.85rem;">m（鍵結數）</span><br>
+                    <strong style="font-size:1.15rem;">{active['m']}</strong>
+                </div>
+                <div style="padding:8px 10px; border-radius:8px; background:rgba(128,128,128,0.12);">
+                    <span style="opacity:0.75; font-size:0.85rem;">n（孤對數）</span><br>
+                    <strong style="font-size:1.15rem;">{active['n']}</strong>
+                </div>
+                <div style="padding:8px 10px; border-radius:8px; background:rgba(128,128,128,0.12);">
+                    <span style="opacity:0.75; font-size:0.85rem;">w（斥力權數）</span><br>
+                    <strong style="font-size:1.15rem; font-variant-numeric:tabular-nums;">{active['w']:.3f}</strong>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
