@@ -22,6 +22,8 @@ KNOWN_MOLECULES = sorted(
     key=lambda item: (item["m"] + item["n"], item["name"]),
 )
 MOLECULE_MAP = {item["name"]: item for item in KNOWN_MOLECULES}
+PRESET_NAMES = [item["name"] for item in KNOWN_MOLECULES]
+SELECT_OPTIONS = ["自訂參數"] + PRESET_NAMES
 
 # 初始化 session_state
 if "m" not in st.session_state:
@@ -30,12 +32,12 @@ if "n" not in st.session_state:
     st.session_state.n = 1
 if "w" not in st.session_state:
     st.session_state.w = 2.0
-if "selected_mol" not in st.session_state:
-    st.session_state.selected_mol = None
+if "mol_dropdown" not in st.session_state:
+    st.session_state.mol_dropdown = "自訂參數"
 if "pending_preset" not in st.session_state:
     st.session_state.pending_preset = None
 
-# 在建立滑桿前套用待處理的分子預設值，避免 widget 狀態衝突
+# 在建立滑桿前套用下拉式選單選擇的分子預設值，避免 widget 狀態衝突
 if st.session_state.pending_preset is not None:
     preset_name = st.session_state.pending_preset
     if preset_name in MOLECULE_MAP:
@@ -43,35 +45,18 @@ if st.session_state.pending_preset is not None:
         st.session_state.m = preset["m"]
         st.session_state.n = preset["n"]
         st.session_state.w = preset["w"]
-        st.session_state.selected_mol = preset_name
     st.session_state.pending_preset = None
 
 
-def queue_molecule_preset(mol_name: str):
-    st.session_state.pending_preset = mol_name
+def on_dropdown_change():
+    chosen = st.session_state.mol_dropdown
+    if chosen in MOLECULE_MAP:
+        st.session_state.pending_preset = chosen
 
 
 def mark_custom_slider():
-    st.session_state.selected_mol = None
+    st.session_state.mol_dropdown = "自訂參數"
 
-
-# 讓右側矩形按鈕有足夠寬度並支援自然換行
-st.markdown(
-    """
-    <style>
-    div[data-testid="stButton"] > button {
-        width: 100%;
-        min-height: 60px;
-        white-space: normal !important;
-        word-break: keep-all;
-        line-height: 1.35 !important;
-        padding: 8px 10px !important;
-        text-align: center;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
 # 側邊欄控制參數
 st.sidebar.header("分子參數")
@@ -336,18 +321,18 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
             showlegend=False,
         )
 
-    # 正視角且不側傾的置中鏡頭；center.y 調更負使分子整體再往上挪
+    # 正視角且不側傾的置中鏡頭；center.z 調負使分子整體往上挪且轉動不切下緣
     init_camera = dict(
         projection=dict(type="orthographic"),
-        center=dict(x=0.0, y=-0.24, z=0.0),
+        center=dict(x=0.0, y=0.0, z=-0.22),
         eye=dict(x=0.0, y=2.5, z=0.0),
         up=dict(x=0.0, y=0.0, z=1.0),
     )
 
-    bound = max(SCALE * 1.45, 0.78)
+    bound = max(SCALE * 1.65, 0.92)
     fig.update_layout(
         title="3D 分子幾何",
-        height=680,
+        height=700,
         dragmode="orbit",
         scene=dict(
             aspectmode="cube",
@@ -374,14 +359,14 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
                 ],
             )
         ],
-        margin=dict(l=0, r=0, t=55, b=55),
+        margin=dict(l=0, r=0, t=55, b=60),
     )
     return fig
 
 
 st.title("3D 分子模型模擬器")
 
-main_col, preset_col = st.columns([2.35, 2.25], gap="large")
+main_col, preset_col = st.columns([3.65, 1.05], gap="large")
 
 with main_col:
     if m + n > 6:
@@ -397,33 +382,27 @@ with main_col:
 
 with preset_col:
     st.subheader("已知分子模組")
-    st.caption("依 m + n 由小到大排列，點選後顯示 m, n, w")
 
-    grid_cols_count = 2
-    for row_start in range(0, len(KNOWN_MOLECULES), grid_cols_count):
-        row_items = KNOWN_MOLECULES[row_start : row_start + grid_cols_count]
-        cols = st.columns(grid_cols_count, gap="small")
-        for idx, item in enumerate(row_items):
-            total_domains = item["m"] + item["n"]
-            is_selected = st.session_state.selected_mol == item["name"]
-            with cols[idx]:
-                label = f"{item['formula']} {item['zh']}（{total_domains}）"
-                if st.button(
-                    label,
-                    key=f"preset_{item['name']}",
-                    type="primary" if is_selected else "secondary",
-                    width="stretch",
-                ):
-                    queue_molecule_preset(item["name"])
-                    st.rerun()
+    def format_option(option: str) -> str:
+        if option not in MOLECULE_MAP:
+            return option
+        item = MOLECULE_MAP[option]
+        return f"{item['formula']} {item['zh']}"
 
-    active_name = st.session_state.selected_mol
-    if active_name in MOLECULE_MAP:
-        active = MOLECULE_MAP[active_name]
+    selected_option = st.selectbox(
+        "選擇分子",
+        options=SELECT_OPTIONS,
+        format_func=format_option,
+        key="mol_dropdown",
+        on_change=on_dropdown_change,
+        label_visibility="collapsed",
+    )
+
+    if selected_option in MOLECULE_MAP:
+        active = MOLECULE_MAP[selected_option]
         st.divider()
         st.markdown(f"**{active['formula']} {active['zh']}**（{active['shape']}）")
         info_cols = st.columns(3)
         info_cols[0].metric("m", active["m"])
         info_cols[1].metric("n", active["n"])
         info_cols[2].metric("w", f"{active['w']:.3f}")
-        st.caption(f"電子域總數 m + n = {active['m'] + active['n']}")
