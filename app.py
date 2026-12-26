@@ -8,16 +8,19 @@ import streamlit as st
 
 st.set_page_config(page_title="VSEPR 分子模型模擬器", layout="wide")
 
-# 側邊欄控制參數（對應原本 Colab 表單）
+# 側邊欄控制參數
 st.sidebar.header("分子參數")
 m = st.sidebar.slider("鍵結電子域 (bonding pair) : m", min_value=0, max_value=6, value=3, step=1)
 n = st.sidebar.slider("孤對電子域 (lone pair) : n", min_value=0, max_value=4, value=1, step=1)
 w = st.sidebar.slider("孤對電子斥力權數 : w", min_value=1.0, max_value=2.0, value=2.0, step=0.005)
 
 st.sidebar.header("視覺微調")
-scale = st.sidebar.slider("鍵結長度比例", min_value=0.4, max_value=1.2, value=0.85, step=0.05)
-lp_dist = st.sidebar.slider("孤對電子距離", min_value=0.1, max_value=0.5, value=0.26, step=0.02)
-lp_split = st.sidebar.slider("孤對雙點間距", min_value=0.02, max_value=0.15, value=0.075, step=0.005)
+marker_size = st.sidebar.slider("原子大小", min_value=3, max_value=16, value=7, step=1)
+
+# 固定視覺參數（鎖定不開放調整）
+SCALE = 0.60
+LP_DIST = 0.14
+LP_SPLIT = 0.04
 
 p = 4
 N = 5000
@@ -96,13 +99,11 @@ def _perp_unit(v):
     return perp / norm if norm > 1e-9 else np.array([0.0, 0.0, 1.0])
 
 
-def _lone_pair_shell(center_lp, direction, r_along=0.13, r_perp=0.095, n_u=12, n_v=8):
-    """以 center_lp 為基準，沿 direction 往外微調後建立包覆孤對電子的橢球外殼。"""
+def _lone_pair_shell(center_lp, direction, r_along=0.105, r_perp=0.072, n_u=10, n_v=6):
+    """以 center_lp 為正中心建立對稱橢球外殼，避免歪斜。"""
     d = direction / np.linalg.norm(direction)
     e1 = _perp_unit(d)
     e2 = np.cross(d, e1)
-
-    center = center_lp + d * (r_along * 0.35)
 
     u = np.linspace(0, 2 * np.pi, n_u)
     v = np.linspace(0, np.pi, n_v)
@@ -113,16 +114,16 @@ def _lone_pair_shell(center_lp, direction, r_along=0.13, r_perp=0.095, n_u=12, n
     local_e1 = r_perp * np.outer(cu, sv)
     local_e2 = r_perp * np.outer(su, sv)
 
-    X = center[0] + local_d * d[0] + local_e1 * e1[0] + local_e2 * e2[0]
-    Y = center[1] + local_d * d[1] + local_e1 * e1[1] + local_e2 * e2[1]
-    Z = center[2] + local_d * d[2] + local_e1 * e1[2] + local_e2 * e2[2]
+    X = center_lp[0] + local_d * d[0] + local_e1 * e1[0] + local_e2 * e2[0]
+    Y = center_lp[1] + local_d * d[1] + local_e1 * e1[1] + local_e2 * e2[1]
+    Z = center_lp[2] + local_d * d[2] + local_e1 * e1[2] + local_e2 * e2[2]
     return X, Y, Z
 
 
-def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
+def build_figure(m, n, w, p, N, alpha, marker_size):
     u, _, _, _, _, _ = optimize(m, n, w, p, N, alpha)
 
-    bond_u = u[:m] * scale
+    bond_u = u[:m] * SCALE
     lp_u = u[m:]
 
     # 1. 中心原子 + 鍵結原子點
@@ -135,10 +136,10 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
     lp_centers = []
     for i, v in enumerate(lp_u):
         perp = _perp_unit(v)
-        center_lp = v * lp_dist
+        center_lp = v * LP_DIST
         lp_centers.append(center_lp)
-        pts_xyz.append(center_lp + lp_split * perp)
-        pts_xyz.append(center_lp - lp_split * perp)
+        pts_xyz.append(center_lp + LP_SPLIT * perp)
+        pts_xyz.append(center_lp - LP_SPLIT * perp)
         pts_label.extend([f"E{i+1}a", f"E{i+1}b"])
         pts_type.extend(["孤對", "孤對"])
 
@@ -148,7 +149,7 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
 
     # 計算鍵結兩兩夾角與 3D 標籤位置（角平分線內側）
     angle_xyz, angle_text = [], []
-    angle_radius = scale * 0.42
+    angle_radius = SCALE * 0.42
     for i, j in combinations(range(m), 2):
         vi, vj = u[i], u[j]
         deg = np.degrees(np.arccos(np.clip(np.dot(vi, vj), -1.0, 1.0)))
@@ -171,7 +172,7 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
         color="類型",
         color_discrete_map=color_map,
     )
-    fig.update_traces(textposition="top center", marker_size=7)
+    fig.update_traces(textposition="top center", marker_size=marker_size)
 
     # 只替鍵結電子域畫線，孤對完全不連線
     for x, y, z in bond_u:
@@ -184,11 +185,11 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
             showlegend=False,
         )
 
-    # 孤對電子：加上半透明橢球外殼（固定表面色，避免撞色/暗斑）
+    # 孤對電子：半透明對稱橢球外殼
     lp_shell_colors = ["#FFD54F", "#FFE082", "#FFCA28", "#FFF176"]
     for idx, (v, center_lp) in enumerate(zip(lp_u, lp_centers)):
         shell_color = lp_shell_colors[idx % len(lp_shell_colors)]
-        X, Y, Z = _lone_pair_shell(center_lp, v, r_along=0.13, r_perp=0.095, n_u=12, n_v=8)
+        X, Y, Z = _lone_pair_shell(center_lp, v, r_along=0.105, r_perp=0.072, n_u=10, n_v=6)
         fig.add_trace(
             go.Surface(
                 x=X,
@@ -198,7 +199,6 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
                 colorscale=[[0, shell_color], [1, shell_color]],
                 opacity=0.22,
                 showscale=False,
-                lighting=dict(ambient=0.9, diffuse=0.25, specular=0.1, roughness=0.9),
                 hoverinfo="skip",
                 showlegend=False,
             )
@@ -218,32 +218,34 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
             showlegend=False,
         )
 
+    # 正對畫面且不側傾的置中鏡頭
     init_camera = dict(
         projection=dict(type="orthographic"),
-        center=dict(x=0, y=0, z=0),
-        eye=dict(x=1.55, y=1.35, z=1.05),
-        up=dict(x=0, y=0, z=1),
+        center=dict(x=0.0, y=0.0, z=0.0),
+        eye=dict(x=0.0, y=0.0, z=2.5),
+        up=dict(x=0.0, y=1.0, z=0.0),
     )
 
+    bound = max(SCALE * 1.35, 0.9)
     fig.update_layout(
         title="3D 分子幾何",
-        height=640,
+        height=680,
         dragmode="orbit",
         scene=dict(
             aspectmode="cube",
-            xaxis=dict(visible=False),
-            yaxis=dict(visible=False),
-            zaxis=dict(visible=False),
+            xaxis=dict(visible=False, range=[-bound, bound]),
+            yaxis=dict(visible=False, range=[-bound, bound]),
+            zaxis=dict(visible=False, range=[-bound, bound]),
             camera=init_camera,
         ),
         updatemenus=[
             dict(
                 type="buttons",
                 direction="left",
-                x=0.99,
-                y=1.06,
-                xanchor="right",
-                yanchor="top",
+                x=0.01,
+                y=0.03,
+                xanchor="left",
+                yanchor="bottom",
                 showactive=False,
                 buttons=[
                     dict(
@@ -254,7 +256,7 @@ def build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split):
                 ],
             )
         ],
-        margin=dict(l=0, r=0, t=45, b=0),
+        margin=dict(l=0, r=0, t=55, b=40),
     )
     return fig
 
@@ -264,9 +266,10 @@ st.title("3D 分子模型模擬器")
 if m + n > 6:
     st.warning("請設定 m + n ≤ 6。")
 else:
-    fig = build_figure(m, n, w, p, N, alpha, scale, lp_dist, lp_split)
+    fig = build_figure(m, n, w, p, N, alpha, marker_size)
     st.plotly_chart(
         fig,
-        use_container_width=True,
+        key="vsepr_3d_chart",
+        width="stretch",
         config={"scrollZoom": True, "displaylogo": False},
     )
