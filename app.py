@@ -18,7 +18,7 @@ atom_size = st.sidebar.slider("原子大小（中心／鍵結）", min_value=4, 
 electron_size = st.sidebar.slider("孤對電子大小", min_value=2, max_value=18, value=6, step=1)
 
 # 固定視覺參數（鎖定不開放調整）
-SCALE = 0.60
+SCALE = 0.48
 LP_DIST = 0.14
 LP_SPLIT = 0.04
 
@@ -249,15 +249,15 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
             showlegend=False,
         )
 
-    # 正對畫面且不側傾的置中鏡頭
+    # 正視角且不側傾的置中鏡頭；center 微調使分子整體在畫面上方
     init_camera = dict(
         projection=dict(type="orthographic"),
-        center=dict(x=0.0, y=0.0, z=0.0),
-        eye=dict(x=0.0, y=0.0, z=2.5),
-        up=dict(x=0.0, y=1.0, z=0.0),
+        center=dict(x=0.0, y=-0.16, z=0.0),
+        eye=dict(x=0.0, y=2.5, z=0.0),
+        up=dict(x=0.0, y=0.0, z=1.0),
     )
 
-    bound = max(SCALE * 1.35, 0.9)
+    bound = max(SCALE * 1.45, 0.78)
     fig.update_layout(
         title="3D 分子幾何",
         height=680,
@@ -274,7 +274,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
                 type="buttons",
                 direction="left",
                 x=0.01,
-                y=0.03,
+                y=0.02,
                 xanchor="left",
                 yanchor="bottom",
                 showactive=False,
@@ -287,7 +287,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
                 ],
             )
         ],
-        margin=dict(l=0, r=0, t=55, b=40),
+        margin=dict(l=0, r=0, t=55, b=55),
     )
     return fig
 
