@@ -219,9 +219,9 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
     angle_xyz, angle_text = [], []
     angle_radius = SCALE * 0.42
     norm = np.linalg.norm(bis)
-        if norm > 1e-9:
+    if norm > 1e-9:
             pos = (bis / norm) * angle_radius
-        else:
+    else:
             pos = _perp_unit(vi) * angle_radius
         angle_xyz.append(pos)
         angle_text.append(f"{deg:.1f}°")
