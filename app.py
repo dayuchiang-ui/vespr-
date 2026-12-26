@@ -2,7 +2,6 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -15,7 +14,8 @@ n = st.sidebar.slider("孤對電子域 (lone pair) : n", min_value=0, max_value=
 w = st.sidebar.slider("孤對電子斥力權數 : w", min_value=1.0, max_value=2.0, value=2.0, step=0.005)
 
 st.sidebar.header("視覺微調")
-marker_size = st.sidebar.slider("原子大小", min_value=3, max_value=16, value=7, step=1)
+atom_size = st.sidebar.slider("原子大小（中心／鍵結）", min_value=4, max_value=28, value=12, step=1)
+electron_size = st.sidebar.slider("孤對電子大小", min_value=2, max_value=18, value=6, step=1)
 
 # 固定視覺參數（鎖定不開放調整）
 SCALE = 0.60
@@ -120,32 +120,28 @@ def _lone_pair_shell(center_lp, direction, r_along=0.105, r_perp=0.072, n_u=10, 
     return X, Y, Z
 
 
-def build_figure(m, n, w, p, N, alpha, marker_size):
+def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
     u, _, _, _, _, _ = optimize(m, n, w, p, N, alpha)
 
     bond_u = u[:m] * SCALE
     lp_u = u[m:]
 
-    # 1. 中心原子 + 鍵結原子點
-    bond_names = [f"X{i+1}" for i in range(m)]
-    pts_xyz = [np.array([0.0, 0.0, 0.0])] + [pt for pt in bond_u]
-    pts_label = ["A"] + bond_names
-    pts_type = ["中心"] + ["鍵結"] * m
+    # 1. 中心原子 + 鍵結原子
+    center_xyz = np.array([[0.0, 0.0, 0.0]])
+    bond_xyz = bond_u if m > 0 else np.empty((0, 3))
+    bond_labels = [f"X{i+1}" for i in range(m)]
 
     # 2. 孤對電子：每個方向拆成兩個點，不畫連線
     lp_centers = []
+    lp_xyz_list = []
+    lp_labels = []
     for i, v in enumerate(lp_u):
         perp = _perp_unit(v)
         center_lp = v * LP_DIST
         lp_centers.append(center_lp)
-        pts_xyz.append(center_lp + LP_SPLIT * perp)
-        pts_xyz.append(center_lp - LP_SPLIT * perp)
-        pts_label.extend([f"E{i+1}a", f"E{i+1}b"])
-        pts_type.extend(["孤對", "孤對"])
-
-    points = pd.DataFrame(pts_xyz, columns=["x", "y", "z"])
-    points["粒子"] = pts_label
-    points["類型"] = pts_type
+        lp_xyz_list.append(center_lp + LP_SPLIT * perp)
+        lp_xyz_list.append(center_lp - LP_SPLIT * perp)
+        lp_labels.extend([f"E{i+1}a", f"E{i+1}b"])
 
     # 計算鍵結兩兩夾角與 3D 標籤位置（角平分線內側）
     angle_xyz, angle_text = [], []
@@ -162,17 +158,52 @@ def build_figure(m, n, w, p, N, alpha, marker_size):
         angle_xyz.append(pos)
         angle_text.append(f"{deg:.1f}°")
 
-    color_map = {"中心": "red", "鍵結": "royalblue", "孤對": "gold"}
-    fig = px.scatter_3d(
-        points,
-        x="x",
-        y="y",
-        z="z",
-        text="粒子",
-        color="類型",
-        color_discrete_map=color_map,
+    fig = go.Figure()
+
+    # 中心原子 A
+    fig.add_trace(
+        go.Scatter3d(
+            x=center_xyz[:, 0],
+            y=center_xyz[:, 1],
+            z=center_xyz[:, 2],
+            mode="markers+text",
+            name="中心",
+            text=["A"],
+            textposition="top center",
+            marker=dict(size=atom_size, color="red"),
+        )
     )
-    fig.update_traces(textposition="top center", marker_size=marker_size)
+
+    # 鍵結原子 X1..Xm
+    if m > 0:
+        fig.add_trace(
+            go.Scatter3d(
+                x=bond_xyz[:, 0],
+                y=bond_xyz[:, 1],
+                z=bond_xyz[:, 2],
+                mode="markers+text",
+                name="鍵結",
+                text=bond_labels,
+                textposition="top center",
+                marker=dict(size=atom_size, color="royalblue"),
+            )
+        )
+
+    # 孤對電子點（不連線）
+    if lp_xyz_list:
+        lp_xyz = np.array(lp_xyz_list)
+        fig.add_trace(
+            go.Scatter3d(
+                x=lp_xyz[:, 0],
+                y=lp_xyz[:, 1],
+                z=lp_xyz[:, 2],
+                mode="markers+text",
+                name="孤對",
+                text=lp_labels,
+                textposition="top center",
+                marker=dict(size=electron_size, color="gold"),
+            )
+        )
 
     # 只替鍵結電子域畫線，孤對完全不連線
     for x, y, z in bond_u:
@@ -266,7 +297,7 @@ st.title("3D 分子模型模擬器")
 if m + n > 6:
     st.warning("請設定 m + n ≤ 6。")
 else:
-    fig = build_figure(m, n, w, p, N, alpha, marker_size)
+    fig = build_figure(m, n, w, p, N, alpha, atom_size, electron_size)
     st.plotly_chart(
         fig,
         key="vsepr_3d_chart",
