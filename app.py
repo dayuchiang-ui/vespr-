@@ -236,7 +236,7 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
     angle_arcs = []
     angle_xyz, angle_text = [], []
     arc_radius = SCALE * 0.34
-    label_radius = SCALE * 0.56
+    label_radius = SCALE * 0.41
     for i, j in combinations(range(m), 2):
         vi, vj = u[i], u[j]
         deg = np.degrees(np.arccos(np.clip(np.dot(vi, vj), -1.0, 1.0)))
