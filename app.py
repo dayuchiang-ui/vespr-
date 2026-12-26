@@ -218,13 +218,17 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
     # 計算鍵結兩兩夾角與 3D 標籤位置（角平分線內側）
     angle_xyz, angle_text = [], []
     angle_radius = SCALE * 0.42
-    norm = np.linalg.norm(bis)
-    if norm > 1e-9:
+    for i, j in combinations(range(m), 2):
+        vi, vj = u[i], u[j]
+        deg = np.degrees(np.arccos(np.clip(np.dot(vi, vj), -1.0, 1.0)))
+        bis = bond_u[i] + bond_u[j]
+        norm = np.linalg.norm(bis)
+        if norm > 1e-9:
             pos = (bis / norm) * angle_radius
-    else:
+        else:
             pos = _perp_unit(vi) * angle_radius
-    angle_xyz.append(pos)
-    angle_text.append(f"{deg:.1f}°")
+        angle_xyz.append(pos)
+        angle_text.append(f"{deg:.1f}°")
 
     fig = go.Figure()
 
