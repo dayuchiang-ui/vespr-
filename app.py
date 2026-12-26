@@ -1,17 +1,53 @@
 from itertools import combinations
 
 import numpy as np
-import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 st.set_page_config(page_title="VSEPR 分子模型模擬器", layout="wide")
 
+# 已知分子預設模組（依 m + n 由小到大排序）
+KNOWN_MOLECULES = sorted(
+    [
+        {"name": "BF3", "label": "BF₃（平面三角形）", "m": 3, "n": 0, "w": 1.000},
+        {"name": "H2O", "label": "H₂O（彎曲形）", "m": 2, "n": 2, "w": 1.500},
+        {"name": "NH3", "label": "NH₃（三角錐形）", "m": 3, "n": 1, "w": 1.350},
+        {"name": "CH4", "label": "CH₄（正四面體）", "m": 4, "n": 0, "w": 1.000},
+        {"name": "ClF3", "label": "ClF₃（T 形）", "m": 3, "n": 2, "w": 1.400},
+        {"name": "XeF2", "label": "XeF₂（直線形）", "m": 2, "n": 3, "w": 1.450},
+        {"name": "PCl5", "label": "PCl₅（三角雙錐）", "m": 5, "n": 0, "w": 1.000},
+        {"name": "BrF5", "label": "BrF₅（四角錐形）", "m": 5, "n": 1, "w": 1.300},
+        {"name": "XeF4", "label": "XeF₄（平面四邊形）", "m": 4, "n": 2, "w": 1.350},
+    ],
+    key=lambda item: (item["m"] + item["n"], item["name"]),
+)
+MOLECULE_MAP = {item["name"]: item for item in KNOWN_MOLECULES}
+
+# 初始化 session_state
+if "m" not in st.session_state:
+    st.session_state.m = 3
+if "n" not in st.session_state:
+    st.session_state.n = 1
+if "w" not in st.session_state:
+    st.session_state.w = 2.0
+if "selected_mol" not in st.session_state:
+    st.session_state.selected_mol = "自訂"
+
+
+def apply_molecule_preset(mol_name: str):
+    st.session_state.selected_mol = mol_name
+    if mol_name in MOLECULE_MAP:
+        preset = MOLECULE_MAP[mol_name]
+        st.session_state.m = preset["m"]
+        st.session_state.n = preset["n"]
+        st.session_state.w = preset["w"]
+
+
 # 側邊欄控制參數
 st.sidebar.header("分子參數")
-m = st.sidebar.slider("鍵結電子域 (bonding pair) : m", min_value=0, max_value=6, value=3, step=1)
-n = st.sidebar.slider("孤對電子域 (lone pair) : n", min_value=0, max_value=4, value=1, step=1)
-w = st.sidebar.slider("孤對電子斥力權數 : w", min_value=1.0, max_value=2.0, value=2.0, step=0.005)
+m = st.sidebar.slider("鍵結電子域 (bonding pair) : m", min_value=0, max_value=6, step=1, key="m")
+n = st.sidebar.slider("孤對電子域 (lone pair) : n", min_value=0, max_value=4, step=1, key="n")
+w = st.sidebar.slider("孤對電子斥力權數 : w", min_value=1.0, max_value=2.0, step=0.005, key="w")
 
 st.sidebar.header("視覺微調")
 atom_size = st.sidebar.slider("原子大小（中心／鍵結）", min_value=4, max_value=28, value=12, step=1)
@@ -294,13 +330,50 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
 
 st.title("3D 分子模型模擬器")
 
-if m + n > 6:
-    st.warning("請設定 m + n ≤ 6。")
-else:
-    fig = build_figure(m, n, w, p, N, alpha, atom_size, electron_size)
-    st.plotly_chart(
-        fig,
-        key="vsepr_3d_chart",
-        width="stretch",
-        config={"scrollZoom": True, "displaylogo": False},
-    )
+main_col, preset_col = st.columns([3.4, 1.15], gap="large")
+
+with main_col:
+    if m + n > 6:
+        st.warning("請設定 m + n ≤ 6。")
+    else:
+        fig = build_figure(m, n, w, p, N, alpha, atom_size, electron_size)
+        st.plotly_chart(
+            fig,
+            key="vsepr_3d_chart",
+            width="stretch",
+            config={"scrollZoom": True, "displaylogo": False},
+        )
+
+with preset_col:
+    st.subheader("已知分子模組")
+    st.caption("依總電子域 m + n 由小到大排序")
+
+    for item in KNOWN_MOLECULES:
+        total_domains = item["m"] + item["n"]
+        is_selected = st.session_state.selected_mol == item["name"]
+        btn_type = "primary" if is_selected else "secondary"
+
+        btn_col, info_col = st.columns([1.05, 1.25], gap="small")
+        with btn_col:
+            if st.button(
+                f"{item['name']}（{total_domains}）",
+                key=f"preset_{item['name']}",
+                type=btn_type,
+                use_container_width=True,
+            ):
+                apply_molecule_preset(item["name"])
+                st.rerun()
+        with info_col:
+            st.markdown(
+                f"`m={item['m']}, n={item['n']}, w={item['w']:.3f}`",
+                help=item["label"],
+            )
+
+    st.divider()
+    active_name = st.session_state.selected_mol
+    if active_name in MOLECULE_MAP:
+        active = MOLECULE_MAP[active_name]
+        st.markdown(f"**目前模組**：{active['label']}")
+    else:
+        st.markdown("**目前模組**：自訂參數")
+    st.markdown(f"- **m**：`{m}`\n- **n**：`{n}`\n- **w**：`{w:.3f}`\n- **m + n**：`{m + n}`")
