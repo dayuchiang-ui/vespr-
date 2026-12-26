@@ -171,6 +171,23 @@ def _perp_unit(v):
     return perp / norm if norm > 1e-9 else np.array([0.0, 0.0, 1.0])
 
 
+def _angle_arc_points(vi, vj, radius, steps=18):
+    """用球面插值（SLERP）產生兩個單位向量之間的課本式角度弧線。"""
+    vi_u = vi / max(np.linalg.norm(vi), 1e-9)
+    vj_u = vj / max(np.linalg.norm(vj), 1e-9)
+    dot = float(np.clip(np.dot(vi_u, vj_u), -1.0, 1.0))
+    omega = np.arccos(dot)
+    sin_omega = np.sin(omega)
+    if sin_omega < 1e-4:
+        return None
+    ts = np.linspace(0.0, 1.0, steps)
+    weights_i = np.sin((1.0 - ts) * omega) / sin_omega
+    weights_j = np.sin(ts * omega) / sin_omega
+    arc = (weights_i[:, None] * vi_u[None, :] + weights_j[:, None] * vj_u[None, :])
+    arc /= np.linalg.norm(arc, axis=1, keepdims=True)
+    return arc * radius
+
+
 def _lone_pair_shell(center_lp, direction, r_along=0.105, r_perp=0.072, n_u=10, n_v=6):
     """以 center_lp 為正中心建立對稱橢球外殼，避免歪斜。"""
     d = direction / np.linalg.norm(direction)
@@ -215,18 +232,23 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
         lp_xyz_list.append(center_lp - LP_SPLIT * perp)
         lp_labels.extend([f"E{i+1}a", f"E{i+1}b"])
 
-    # 計算鍵結兩兩夾角與 3D 標籤位置（角平分線內側）
+    # 計算鍵結兩兩夾角、課本式弧線與 3D 標籤位置
+    angle_arcs = []
     angle_xyz, angle_text = [], []
-    angle_radius = SCALE * 0.42
+    arc_radius = SCALE * 0.36
+    label_radius = SCALE * 0.48
     for i, j in combinations(range(m), 2):
         vi, vj = u[i], u[j]
         deg = np.degrees(np.arccos(np.clip(np.dot(vi, vj), -1.0, 1.0)))
-        bis = bond_u[i] + bond_u[j]
-        norm = np.linalg.norm(bis)
-        if norm > 1e-9:
-            pos = (bis / norm) * angle_radius
+        arc = _angle_arc_points(vi, vj, arc_radius, steps=18)
+        if arc is not None:
+            angle_arcs.append(arc)
+            mid = arc[len(arc) // 2]
+            pos = mid / np.linalg.norm(mid) * label_radius
         else:
-            pos = _perp_unit(vi) * angle_radius
+            bis = bond_u[i] + bond_u[j]
+            norm = np.linalg.norm(bis)
+            pos = (bis / norm) * label_radius if norm > 1e-9 else _perp_unit(vi) * label_radius
         angle_xyz.append(pos)
         angle_text.append(f"{deg:.1f}°")
 
@@ -286,6 +308,20 @@ def build_figure(m, n, w, p, N, alpha, atom_size, electron_size):
             mode="lines",
             line=dict(color="gray", width=4, dash="solid"),
             showlegend=False,
+        )
+
+    # 課本式角度弧線
+    for arc in angle_arcs:
+        fig.add_trace(
+            go.Scatter3d(
+                x=arc[:, 0],
+                y=arc[:, 1],
+                z=arc[:, 2],
+                mode="lines",
+                line=dict(color="#374151", width=2.5),
+                hoverinfo="skip",
+                showlegend=False,
+            )
         )
 
     # 孤對電子：半透明對稱橢球外殼
