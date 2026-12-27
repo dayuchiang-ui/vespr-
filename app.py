@@ -7,17 +7,18 @@ import streamlit as st
 st.set_page_config(page_title="VSEPR 分子模型模擬器", layout="wide")
 
 # 已知分子預設模組（依 m + n 由小到大排序）
+# 已知分子預設模組（依 m + n 由小到大排序；w 依 p=4 模型反推對齊實驗鍵角）
 KNOWN_MOLECULES = sorted(
     [
         {"name": "BF3", "formula": "BF₃", "zh": "三氟化硼", "shape": "平面三角形", "m": 3, "n": 0, "w": 1.000},
-        {"name": "H2O", "formula": "H₂O", "zh": "水", "shape": "彎曲形", "m": 2, "n": 2, "w": 1.500},
-        {"name": "NH3", "formula": "NH₃", "zh": "氨", "shape": "三角錐形", "m": 3, "n": 1, "w": 1.350},
+        {"name": "H2O", "formula": "H₂O", "zh": "水", "shape": "彎曲形", "m": 2, "n": 2, "w": 1.330},
+        {"name": "NH3", "formula": "NH₃", "zh": "氨", "shape": "三角錐形", "m": 3, "n": 1, "w": 1.235},
         {"name": "CH4", "formula": "CH₄", "zh": "甲烷", "shape": "正四面體", "m": 4, "n": 0, "w": 1.000},
-        {"name": "ClF3", "formula": "ClF₃", "zh": "三氟化氯", "shape": "T 形", "m": 3, "n": 2, "w": 1.400},
-        {"name": "XeF2", "formula": "XeF₂", "zh": "二氟化氙", "shape": "直線形", "m": 2, "n": 3, "w": 1.450},
+        {"name": "ClF3", "formula": "ClF₃", "zh": "三氟化氯", "shape": "T 形", "m": 3, "n": 2, "w": 1.300},
+        {"name": "XeF2", "formula": "XeF₂", "zh": "二氟化氙", "shape": "直線形", "m": 2, "n": 3, "w": 1.000},
         {"name": "PCl5", "formula": "PCl₅", "zh": "五氯化磷", "shape": "三角雙錐", "m": 5, "n": 0, "w": 1.000},
-        {"name": "BrF5", "formula": "BrF₅", "zh": "五氟化溴", "shape": "四角錐形", "m": 5, "n": 1, "w": 1.300},
-        {"name": "XeF4", "formula": "XeF₄", "zh": "四氟化氙", "shape": "平面四邊形", "m": 4, "n": 2, "w": 1.350},
+        {"name": "BrF5", "formula": "BrF₅", "zh": "五氟化溴", "shape": "四角錐形", "m": 5, "n": 1, "w": 1.380},
+        {"name": "XeF4", "formula": "XeF₄", "zh": "四氟化氙", "shape": "平面四邊形", "m": 4, "n": 2, "w": 1.000},
     ],
     key=lambda item: (item["m"] + item["n"], item["name"]),
 )
